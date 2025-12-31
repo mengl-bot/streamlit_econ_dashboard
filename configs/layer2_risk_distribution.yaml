@@ -1,0 +1,167 @@
+{
+  "layer": "风险分布层",
+  "metrics": [
+    {
+      "metric_id": "CN_UNEMPLOYMENT_RATE",
+      "name_cn": "失业率",
+      "layer": "风险分布层",
+      "definition": "劳动力中失业人口占比，衡量总体就业压力在群体间的分布。",
+      "why_in_this_layer": "失业率直接反映就业压力是否集中于劳动力群体，属于风险分布的核心变量。",
+      "how_to_read": [
+        "持续上行表明就业压力向劳动力端集中。",
+        "与青年失业率对照判断压力是否偏向年轻群体。",
+        "关注趋势变化，避免仅凭单年波动判断。"
+      ],
+      "common_misinterpretations": [
+        "将模型估计口径等同于调查失业率。",
+        "忽略年度数据滞后与修订带来的偏差。"
+      ],
+      "warning_rules": {
+        "higher_is_worse": true,
+        "high_percentile_threshold": 0.8,
+        "elevated_percentile_threshold": 0.6,
+        "trend_lookback": 10,
+        "trend_threshold": 0.3
+      },
+      "structural_linkage": "与青年失业率、就业参与率联读，判断压力分布与吸纳能力。",
+      "overview_summary": "就业压力在总体劳动力端抬升。",
+      "update_frequency": "年度",
+      "data_source": "世界银行"
+    },
+    {
+      "metric_id": "CN_YOUTH_UNEMPLOYMENT_RATE",
+      "name_cn": "青年失业率（15-24）",
+      "layer": "风险分布层",
+      "definition": "15-24 岁劳动力失业占比，衡量年轻群体吸纳压力。",
+      "why_in_this_layer": "青年群体更敏感，失业率变化体现风险在年龄结构中的集中与扩散。",
+      "how_to_read": [
+        "上行说明青年就业吸纳压力增强。",
+        "与总体失业率差值扩大时提示代际分布失衡。",
+        "持续走高比短期波动更具结构含义。"
+      ],
+      "common_misinterpretations": [
+        "忽略教育在校率变化对失业率的影响。",
+        "将短期波动误判为结构性变化。"
+      ],
+      "warning_rules": {
+        "higher_is_worse": true,
+        "high_percentile_threshold": 0.8,
+        "elevated_percentile_threshold": 0.6,
+        "trend_lookback": 10,
+        "trend_threshold": 0.5
+      },
+      "structural_linkage": "与总体失业率、教育在校率联读，识别压力集中。",
+      "overview_summary": "青年就业压力对总体更敏感。",
+      "update_frequency": "年度",
+      "data_source": "世界银行"
+    },
+    {
+      "metric_id": "CN_YOUTH_UNEMPLOYMENT_GAP",
+      "name_cn": "青年-总体失业率差",
+      "layer": "风险分布层",
+      "definition": "青年失业率与总体失业率的差值，衡量压力在年轻群体的集中度。",
+      "why_in_this_layer": "差值扩大意味着风险更集中于青年群体，是分布结构的直接信号。",
+      "how_to_read": [
+        "差值扩大提示代际吸纳断层风险。",
+        "关注趋势变化而非单点波动。",
+        "与青年失业率水平共同判断压力强度。"
+      ],
+      "common_misinterpretations": [
+        "忽略样本口径差异导致的差值偏移。",
+        "仅用单年差值判断长期结构。"
+      ],
+      "warning_rules": {
+        "higher_is_worse": true,
+        "high_percentile_threshold": 0.8,
+        "elevated_percentile_threshold": 0.6,
+        "trend_lookback": 10,
+        "trend_threshold": 0.5
+      },
+      "structural_linkage": "与青年失业率、总体失业率联读，用于识别集中度变化。",
+      "overview_summary": "代际就业压力差异扩大。",
+      "update_frequency": "年度",
+      "data_source": "衍生计算"
+    },
+    {
+      "metric_id": "CN_GINI",
+      "name_cn": "基尼系数",
+      "layer": "风险分布层",
+      "definition": "收入分配不平等程度指标，反映分配结构的长期分化。",
+      "why_in_this_layer": "分配差距是风险分布结构的核心表现，影响社会与消费韧性。",
+      "how_to_read": [
+        "上行表明分配分化扩大。",
+        "变化较慢，应以长期趋势判断。",
+        "与贫困率联读识别底部脆弱性。"
+      ],
+      "common_misinterpretations": [
+        "忽略调查口径差异导致的跨期不一致。",
+        "将单年修订视为结构性拐点。"
+      ],
+      "warning_rules": {
+        "higher_is_worse": true,
+        "high_percentile_threshold": 0.8,
+        "elevated_percentile_threshold": 0.6,
+        "trend_lookback": 10,
+        "trend_threshold": 0.01
+      },
+      "structural_linkage": "与贫困率、就业指标联读，判断分配压力与就业压力的耦合。",
+      "overview_summary": "收入分配分化扩大。",
+      "update_frequency": "年度",
+      "data_source": "世界银行"
+    },
+    {
+      "metric_id": "CN_CREDIT_PRIVATE_GDP",
+      "name_cn": "私营部门信贷/GDP",
+      "layer": "风险分布层",
+      "definition": "私营部门信贷余额占 GDP 比重，刻画信用扩张与杠杆集中度。",
+      "why_in_this_layer": "信用扩张会改变风险在部门间的分布，是风险集中与扩散的关键变量。",
+      "how_to_read": [
+        "持续上行说明信用扩张延续。",
+        "与不良贷款率联读判断风险积累。",
+        "趋势变化比单年波动更重要。"
+      ],
+      "common_misinterpretations": [
+        "将余额指标误认为新增信贷。",
+        "忽略金融结构变化导致的可比性差异。"
+      ],
+      "warning_rules": {
+        "higher_is_worse": true,
+        "high_percentile_threshold": 0.8,
+        "elevated_percentile_threshold": 0.6,
+        "trend_lookback": 10,
+        "trend_threshold": 3.0
+      },
+      "structural_linkage": "与不良贷款率、杠杆指标联读，识别信用扩张与风险积累。",
+      "overview_summary": "信用扩张仍在推进。",
+      "update_frequency": "年度",
+      "data_source": "世界银行"
+    },
+    {
+      "metric_id": "CN_NPL_RATIO",
+      "name_cn": "不良贷款率（NPL）",
+      "layer": "风险分布层",
+      "definition": "不良贷款占总贷款比例，衡量资产质量压力。",
+      "why_in_this_layer": "不良率反映信用风险暴露，是风险在金融体系内的集中信号。",
+      "how_to_read": [
+        "上行说明资产质量压力抬升。",
+        "与信贷/GDP联读判断风险累积。",
+        "持续上行提示风险分布恶化。"
+      ],
+      "common_misinterpretations": [
+        "忽略监管处置政策变化对口径影响。",
+        "将短期处置波动视为长期趋势。"
+      ],
+      "warning_rules": {
+        "higher_is_worse": true,
+        "high_percentile_threshold": 0.8,
+        "elevated_percentile_threshold": 0.6,
+        "trend_lookback": 10,
+        "trend_threshold": 0.2
+      },
+      "structural_linkage": "与信贷/GDP、违约指标联读，识别信用风险扩散。",
+      "overview_summary": "资产质量压力抬升。",
+      "update_frequency": "年度",
+      "data_source": "世界银行"
+    }
+  ]
+}

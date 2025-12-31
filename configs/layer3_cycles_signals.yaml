@@ -1,0 +1,122 @@
+{
+  "layer": "周期与信号层",
+  "metrics": [
+    {
+      "metric_id": "CN_CPI_INFLATION_YOY",
+      "name_cn": "CPI 同比通胀",
+      "layer": "L3",
+      "category": "价格与通胀",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "neutral",
+      "update_frequency_cn": "年度",
+      "source_cn": "世界银行"
+    },
+    {
+      "metric_id": "CN_PPI_INFLATION_YOY",
+      "name_cn": "PPI 同比通胀",
+      "layer": "L3",
+      "category": "价格与通胀",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "neutral",
+      "update_frequency_cn": "年度",
+      "source_cn": "待接入"
+    },
+    {
+      "metric_id": "CN_CREDIT_PRIVATE_GDP",
+      "name_cn": "私营部门信贷/GDP（复用指标）",
+      "layer": "L3",
+      "category": "信用与流动性",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "higher_is_worse",
+      "update_frequency_cn": "年度",
+      "source_cn": "世界银行"
+    },
+    {
+      "metric_id": "CN_DOMESTIC_CREDIT_TO_PRIVATE_SECTOR_PCT_GDP",
+      "name_cn": "对私营部门国内信贷/GDP",
+      "layer": "L3",
+      "category": "信用与流动性",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "higher_is_worse",
+      "update_frequency_cn": "年度",
+      "source_cn": "待接入"
+    },
+    {
+      "metric_id": "CN_CURRENT_ACCOUNT_BALANCE_PCT_GDP",
+      "name_cn": "经常账户余额/GDP",
+      "layer": "L3",
+      "category": "外部与传导",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "neutral",
+      "update_frequency_cn": "年度",
+      "source_cn": "待接入"
+    },
+    {
+      "metric_id": "CN_EXPORTS_PCT_GDP",
+      "name_cn": "出口/GDP",
+      "layer": "L3",
+      "category": "外部与传导",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "neutral",
+      "update_frequency_cn": "年度",
+      "source_cn": "待接入"
+    },
+    {
+      "metric_id": "CN_IMPORTS_PCT_GDP",
+      "name_cn": "进口/GDP",
+      "layer": "L3",
+      "category": "外部与传导",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "neutral",
+      "update_frequency_cn": "年度",
+      "source_cn": "待接入"
+    },
+    {
+      "metric_id": "CN_GDP_GROWTH_ANNUAL_PCT",
+      "name_cn": "GDP 增速（年度）",
+      "layer": "L3",
+      "category": "增长与景气",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "neutral",
+      "update_frequency_cn": "年度",
+      "source_cn": "待接入"
+    },
+    {
+      "metric_id": "CN_INDUSTRIAL_VALUE_ADDED_GROWTH",
+      "name_cn": "工业增加值增速",
+      "layer": "L3",
+      "category": "增长与景气",
+      "definition_cn": "",
+      "how_to_read_cn": "",
+      "pitfalls_cn": "",
+      "status_rule": null,
+      "better_direction": "neutral",
+      "update_frequency_cn": "年度",
+      "source_cn": "待接入"
+    }
+  ]
+}
