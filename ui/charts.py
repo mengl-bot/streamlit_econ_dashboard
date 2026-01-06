@@ -5,9 +5,9 @@ import streamlit as st
 def render_placeholder_card(title: str, reason: str) -> None:
     st.markdown(
         f"""
-        <div style="border:1px dashed #bbb; padding:12px; border-radius:8px; background:#f5f5f5;">
-            <div style="font-weight:600; color:#333;">{title}</div>
-            <div style="color:#666; margin-top:4px;">{reason}</div>
+        <div style="border:1px dashed #3a3f46; padding:12px; border-radius:8px; background:#15181d;">
+            <div style="font-weight:600; color:#e6edf3;">{title}</div>
+            <div style="color:#9fb0c2; margin-top:4px;">{reason}</div>
         </div>
         """,
         unsafe_allow_html=True,

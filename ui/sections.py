@@ -3,6 +3,14 @@ import streamlit as st
 from config.metrics import LAYER3_GROUPS, LAYER4_GROUPS, METRIC_META
 from services.db import get_available_metrics, load_metric_meta, load_series
 from ui.charts import render_line_chart, render_placeholder_card
+from ui.components import (
+    get_metric_directionality,
+    get_series_status,
+    render_missing_expander,
+    render_module_card,
+    render_signal_summary,
+)
+from ui.copy_cn import COPY_CN
 
 
 def _filter_by_year(df, start_year: int):
@@ -58,6 +66,100 @@ def _compute_trend(series, lookback: int):
     pct = float(clean.rank(pct=True).iloc[-1]) * 100
     return pct, slope, trend
 
+
+def _recent_delta(series, window: int = 3) -> float | None:
+    clean = series.dropna().tail(window)
+    if len(clean) < 2:
+        return None
+    return float(clean.iloc[-1] - clean.iloc[0])
+
+
+def _module_signal_headline(
+    title: str,
+    metric_ids: list[str],
+    db_path: str,
+    start_year: int,
+    window: int = 3,
+) -> str:
+    scores = []
+    for metric_id in metric_ids:
+        df = _filter_by_year(load_series(db_path, metric_id), start_year)
+        if df.empty:
+            continue
+        delta = _recent_delta(df["value"], window=window)
+        if delta is None:
+            continue
+        directionality = get_metric_directionality(metric_id)
+        if directionality == "higher_is_worse":
+            score = -1 if delta > 0 else 1 if delta < 0 else 0
+        elif directionality == "lower_is_worse":
+            score = 1 if delta > 0 else -1 if delta < 0 else 0
+        else:
+            score = 0
+        scores.append(score)
+
+    module_copy = COPY_CN["module_card"]
+    if not scores:
+        return module_copy["insufficient"]["headline"]
+
+    score_sum = sum(scores)
+    if score_sum > 0:
+        signal = module_copy["signal_label"]["positive"]
+        momentum = module_copy["momentum_label"]["ease"]
+    elif score_sum < 0:
+        signal = module_copy["signal_label"]["negative"]
+        momentum = module_copy["momentum_label"]["strengthen"]
+    else:
+        signal = module_copy["signal_label"]["neutral"]
+        momentum = module_copy["momentum_label"]["flat"]
+
+    template = module_copy["headline_template"]
+    return template.format(title=title, signal=signal, window=window, momentum=momentum)
+
+
+def _render_metric_brief(meta: dict) -> None:
+    if not meta:
+        _render_muted_note("缺失原因：未配置元数据。影响：无法生成解释与预警。建议：补齐指标元数据。")
+        return
+
+    detail_copy = COPY_CN["detail_view"]
+    definition = meta.get("definition_cn") or "以数据源为准。"
+    caliber = meta.get("caliber_cn") or "以数据源为准。"
+    meaning = _format_meta_value(meta.get("how_to_read_cn", "")) or "以数据源为准。"
+    pitfalls = _format_meta_value(meta.get("pitfalls_cn", "")) or "暂无明显误读提示。"
+
+    st.markdown(f"**{detail_copy['section_title']}**")
+    st.markdown(
+        "\n".join(
+            [
+                f"- {detail_copy['definition']}：{definition}",
+                f"- {detail_copy['caliber']}：{caliber}",
+                f"- {detail_copy['meaning']}：{meaning}",
+                f"- {detail_copy['pitfalls']}：{pitfalls}",
+            ]
+        )
+    )
+
+
+def _render_reading_summary(df, window: int = 3) -> None:
+    detail_copy = COPY_CN["detail_view"]
+    series = df["value"].dropna()
+    if series.empty:
+        return
+    latest = float(series.iloc[-1])
+    delta = _recent_delta(series, window=window)
+    percentile = None
+    if len(series) >= 8:
+        percentile = float(series.rank(pct=True).iloc[-1]) * 100
+
+    lines = [f"- {detail_copy['reading_latest']}：{latest:.2f}"]
+    if delta is not None:
+        lines.append(f"- {detail_copy['reading_change']}：{delta:+.2f}")
+    if percentile is not None:
+        lines.append(f"- {detail_copy['reading_percentile']}：{percentile:.1f}%")
+
+    st.markdown(f"**{detail_copy['reading_title']}**")
+    st.markdown("\n".join(lines))
 
 def _format_meta_value(value):
     if isinstance(value, (list, tuple)):
@@ -174,6 +276,14 @@ def _missing_text(meta: dict, reason_text: str | None = None) -> str:
     return f"缺失原因：{reason_label}。影响：{fallback}。建议：{suggest}"
 
 
+def _missing_summary_text(status: dict) -> str:
+    state = status.get("state", "NA")
+    reason = status.get("reason") or "-"
+    last_date = status.get("last_date") or "-"
+    state_copy = COPY_CN["missing_states"].get(state, COPY_CN["missing_states"]["NA"])
+    return state_copy["summary"].format(reason=reason, last_date=last_date)
+
+
 def _render_status(series, meta: dict) -> None:
     availability = meta.get("availability_cn")
     if availability not in ("ok", "proxy"):
@@ -210,23 +320,14 @@ def _render_module(
     st.caption(module["description_cn"])
 
     metric_ids = module["metric_ids"]
-    missing = []
     available = []
     for metric_id in metric_ids:
         df = _filter_by_year(load_series(db_path, metric_id), start_year)
-        if df.empty:
-            missing.append(metric_id)
-        else:
+        status = get_series_status(
+            df, METRIC_META.get(metric_id, {}), _missing_reason(metric_id, meta_map)
+        )
+        if status["state"] == "OK":
             available.append(metric_id)
-
-    if missing:
-        missing_labels = []
-        for metric_id in missing:
-            reason_text = _missing_reason(metric_id, meta_map)
-            missing_labels.append(
-                f"{_title_with_proxy(metric_id)} ({metric_id})：{_missing_text(METRIC_META.get(metric_id, {}), reason_text)}"
-            )
-        st.info("缺数据指标：" + "，".join(missing_labels))
     if not available:
         st.warning("该子模块暂缺可用数据，仅保留结构占位。")
 
@@ -241,12 +342,21 @@ def _render_module(
     for metric_id in metric_ids:
         df = _filter_by_year(load_series(db_path, metric_id), start_year)
         title = _title_with_proxy(metric_id)
+        meta = METRIC_META.get(metric_id, {})
+        status = get_series_status(
+            df, meta, _missing_reason(metric_id, meta_map)
+        )
         with cols[col_idx]:
-            if df.empty:
+            if status["state"] != "OK":
                 reason_text = _missing_reason(metric_id, meta_map)
+                summary = _missing_summary_text(status)
                 render_placeholder_card(
-                    f"{title}（{metric_id}）",
-                    _missing_text(METRIC_META.get(metric_id, {}), reason_text)
+                    f"{title}（{metric_id}）", summary
+                )
+                render_missing_expander(
+                    status,
+                    detail_lines=[_missing_text(meta, reason_text)],
+                    show_summary=False,
                 )
             else:
                 st.caption(_latest_info(df, source_labels))
@@ -307,6 +417,175 @@ def _render_layer_summary(
         st.info(" ".join(summary_lines))
 
 
+def _module_bullets(module_key: str) -> tuple[list[str], list[str]]:
+    module_copy = COPY_CN["module_card"]
+    module_specific = module_copy["by_module_key"].get(module_key, {})
+    mechanism = module_specific.get("mechanism") or module_copy["default_mechanism"]
+    watch = module_specific.get("watch") or module_copy["default_watch"]
+    return mechanism, watch
+
+
+def _render_layer3_module_card(
+    module: dict,
+    db_path: str,
+    start_year: int,
+    source_labels: dict[str, str],
+    meta_map: dict[str, dict],
+) -> None:
+    metric_ids = module["metric_ids"]
+    available = []
+    for metric_id in metric_ids:
+        df = _filter_by_year(load_series(db_path, metric_id), start_year)
+        status = get_series_status(
+            df, METRIC_META.get(metric_id, {}), _missing_reason(metric_id, meta_map)
+        )
+        if status["state"] == "OK":
+            available.append(metric_id)
+
+    is_insufficient = len(available) < len(metric_ids)
+    if is_insufficient:
+        headline = COPY_CN["module_card"]["insufficient"]["headline"]
+        mechanism = COPY_CN["module_card"]["insufficient"]["mechanism"]
+        watch = COPY_CN["module_card"]["insufficient"]["watch"]
+    else:
+        headline = _module_signal_headline(
+            module["title_cn"], metric_ids, db_path, start_year
+        )
+        mechanism, watch = _module_bullets(module["key"])
+
+    def _render_charts():
+        st.caption(module["description_cn"])
+        cols = st.columns(2)
+        col_idx = 0
+        for metric_id in metric_ids:
+            df = _filter_by_year(load_series(db_path, metric_id), start_year)
+            title = _title_with_proxy(metric_id)
+            meta = METRIC_META.get(metric_id, {})
+            status = get_series_status(
+                df, meta, _missing_reason(metric_id, meta_map)
+            )
+            with cols[col_idx]:
+                if status["state"] != "OK":
+                    summary = _missing_summary_text(status)
+                    render_placeholder_card(f"{title}（{metric_id}）", summary)
+                    render_missing_expander(
+                        status,
+                        detail_lines=[
+                            _missing_text(meta, _missing_reason(metric_id, meta_map))
+                        ],
+                        show_summary=False,
+                    )
+                else:
+                    st.caption(_latest_info(df, source_labels))
+                    render_line_chart(df, title, source_labels)
+            col_idx = 1 - col_idx
+
+    render_module_card(module["title_cn"], headline, _render_charts, mechanism, watch)
+
+
+def _policy_tilt_from_metrics(
+    metric_ids: list[str],
+    db_path: str,
+    start_year: int,
+    score_map: dict[str, int],
+) -> str:
+    scores = []
+    for metric_id in metric_ids:
+        df = _filter_by_year(load_series(db_path, metric_id), start_year)
+        status = get_series_status(
+            df, METRIC_META.get(metric_id, {}), None
+        )
+        if status["state"] != "OK":
+            continue
+        delta = _recent_delta(df["value"], window=3)
+        if delta is None:
+            continue
+        direction_score = score_map.get(metric_id)
+        if direction_score is None:
+            continue
+        if delta > 0:
+            scores.append(direction_score)
+        elif delta < 0:
+            scores.append(-direction_score)
+        else:
+            scores.append(0)
+
+    tilt_copy = COPY_CN["policy_space"]["tilt"]
+    if not scores:
+        return tilt_copy["unknown"]
+    total = sum(scores)
+    if total >= 1:
+        return tilt_copy["expansion"]
+    if total <= -1:
+        return tilt_copy["tight"]
+    return tilt_copy["watch"]
+
+
+def _render_policy_space_cards(db_path: str, start_year: int) -> None:
+    policy_copy = COPY_CN["policy_space"]
+    card_copy = policy_copy["cards"]
+
+    fiscal_tilt = _policy_tilt_from_metrics(
+        [
+            "CN_GOV_DEBT_PCT_GDP",
+            "CN_FISCAL_BALANCE_PCT_GDP",
+            "CN_GOV_FINAL_CONSUMPTION_PCT_GDP",
+        ],
+        db_path,
+        start_year,
+        {
+            "CN_GOV_DEBT_PCT_GDP": -1,
+            "CN_FISCAL_BALANCE_PCT_GDP": 1,
+            "CN_GOV_FINAL_CONSUMPTION_PCT_GDP": 1,
+        },
+    )
+    monetary_tilt = _policy_tilt_from_metrics(
+        ["CN_REAL_INTEREST_RATE", "CN_LENDING_INTEREST_RATE"],
+        db_path,
+        start_year,
+        {
+            "CN_REAL_INTEREST_RATE": -1,
+            "CN_LENDING_INTEREST_RATE": -1,
+        },
+    )
+    external_tilt = _policy_tilt_from_metrics(
+        [
+            "CN_OFFICIAL_EXCHANGE_RATE_LCU_PER_USD",
+            "CN_FX_RESERVES_MONTHS_IMPORTS",
+        ],
+        db_path,
+        start_year,
+        {
+            "CN_OFFICIAL_EXCHANGE_RATE_LCU_PER_USD": -1,
+            "CN_FX_RESERVES_MONTHS_IMPORTS": 1,
+        },
+    )
+
+    st.markdown(f"### {policy_copy['title']}")
+    cols = st.columns(3)
+    for col, key, tilt in zip(
+        cols,
+        ["fiscal", "monetary", "external"],
+        [fiscal_tilt, monetary_tilt, external_tilt],
+    ):
+        card = card_copy[key]
+        with col:
+            st.markdown(
+                f"""
+                <div style="border:1px solid #2b2f36; padding:12px 14px; border-radius:10px; background:#15181d;">
+                    <div style="font-weight:600; color:#e6edf3; margin-bottom:6px;">{card['title']}</div>
+                    <div style="color:#9fb0c2; margin-bottom:6px;">当前倾向：{tilt}</div>
+                    <div style="color:#c7d2df; font-weight:600; margin-bottom:4px;">约束来源</div>
+                    <div style="color:#c7d2df;">- {card['constraints'][0]}<br/>- {card['constraints'][1]}</div>
+                    <div style="color:#c7d2df; font-weight:600; margin:8px 0 4px;">可行工具</div>
+                    <div style="color:#c7d2df;">- {card['tools'][0]}<br/>- {card['tools'][1]}</div>
+                    <div style="color:#9fb0c2; margin-top:8px;">建议关注：{card['watch'][0]}；{card['watch'][1]}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+
 def render_layer3(db_path: str) -> None:
     st.subheader("周期与信号层")
     mode = st.radio(
@@ -331,14 +610,27 @@ def render_layer3(db_path: str) -> None:
 
     meta_map = load_metric_meta(db_path)
     if mode == "结构总览（同屏）":
+        render_signal_summary(
+            db_path,
+            start_year,
+            inflation_metrics=["CN_CPI_INFLATION_YOY", "CN_PPI_INFLATION_YOY"],
+            growth_metrics=[
+                "CN_GDP_GROWTH_ANNUAL_PCT",
+                "CN_INDUSTRIAL_VALUE_ADDED_GROWTH",
+            ],
+            coverage_metrics=[
+                metric_id
+                for module in LAYER3_GROUPS
+                for metric_id in module["metric_ids"]
+            ],
+        )
         _render_layer_summary(LAYER3_GROUPS, db_path, start_year)
         for module in LAYER3_GROUPS:
-            _render_module(
+            _render_layer3_module_card(
                 module,
                 db_path,
                 start_year,
                 source_labels,
-                show_status=False,
                 meta_map=meta_map,
             )
         _render_unclassified(db_path)
@@ -355,26 +647,7 @@ def render_layer3(db_path: str) -> None:
     )
     selected_metric = metrics[labels.index(selected_label)]
     meta = METRIC_META.get(selected_metric, {})
-    if meta:
-        definition = meta.get("definition_cn", "")
-        caliber = meta.get("caliber_cn", "")
-        how_to_read = _format_meta_value(meta.get("how_to_read_cn", "")) or "以数据源为准。"
-        pitfalls = _format_meta_value(meta.get("pitfalls_cn", "")) or "暂无明显误区提示。"
-        update_freq = meta.get("update_freq_cn") or meta.get("update_frequency_cn") or "以数据源为准"
-        source_cn = meta.get("source_cn") or "以数据源为准"
-        st.info(
-            "\n".join(
-                [
-                    f"定义：{definition or '以数据源为准。'}",
-                    f"口径：{caliber or '以数据源为准。'}",
-                    f"如何解读：{how_to_read}",
-                    f"常见误区：{pitfalls}",
-                    f"更新频率：{update_freq}｜来源：{source_cn}",
-                ]
-            )
-        )
-    else:
-        _render_muted_note("缺失原因：未配置元数据。影响：无法生成解释与预警。建议：补齐指标元数据。")
+    _render_metric_brief(meta)
     if meta.get("is_proxy"):
         st.warning("该指标为代理指标，仅用于辅助观察。")
     df = _filter_by_year(load_series(db_path, selected_metric), start_year)
@@ -387,6 +660,7 @@ def render_layer3(db_path: str) -> None:
     st.caption(_latest_info(df, source_labels))
     _render_status(df["value"], meta)
     render_line_chart(df, _title_with_proxy(selected_metric), source_labels)
+    _render_reading_summary(df)
     st.subheader("数据表")
     table_df = df.copy()
     table_df = table_df.rename(
@@ -428,6 +702,7 @@ def render_layer4(db_path: str) -> None:
 
     meta_map = load_metric_meta(db_path)
     if mode == "结构总览（同屏）":
+        _render_policy_space_cards(db_path, start_year)
         _render_layer_summary(LAYER4_GROUPS, db_path, start_year)
         for module in LAYER4_GROUPS:
             _render_module(
@@ -452,38 +727,29 @@ def render_layer4(db_path: str) -> None:
     )
     selected_metric = metrics[labels.index(selected_label)]
     meta = METRIC_META.get(selected_metric, {})
-    if meta:
-        definition = meta.get("definition_cn", "")
-        caliber = meta.get("caliber_cn", "")
-        how_to_read = _format_meta_value(meta.get("how_to_read_cn", "")) or "以数据源为准。"
-        pitfalls = _format_meta_value(meta.get("pitfalls_cn", "")) or "暂无明显误区提示。"
-        update_freq = meta.get("update_freq_cn") or meta.get("update_frequency_cn") or "以数据源为准"
-        source_cn = meta.get("source_cn") or "以数据源为准"
-        st.info(
-            "\n".join(
-                [
-                    f"定义：{definition or '以数据源为准。'}",
-                    f"口径：{caliber or '以数据源为准。'}",
-                    f"如何解读：{how_to_read}",
-                    f"常见误区：{pitfalls}",
-                    f"更新频率：{update_freq}｜来源：{source_cn}",
-                ]
-            )
-        )
-    else:
-        _render_muted_note("缺失原因：未配置元数据。影响：无法生成解释与预警。建议：补齐指标元数据。")
+    _render_metric_brief(meta)
     if meta.get("is_proxy"):
         st.warning("该指标为代理指标，仅用于辅助观察。")
     df = _filter_by_year(load_series(db_path, selected_metric), start_year)
-    if df.empty:
+    status = get_series_status(
+        df, meta, _missing_reason(selected_metric, meta_map)
+    )
+    if status["state"] != "OK":
+        summary = _missing_summary_text(status)
         render_placeholder_card(
             f"{_title_with_proxy(selected_metric)}（{selected_metric}）",
-            _missing_text(meta, _missing_reason(selected_metric, meta_map)),
+            summary,
+        )
+        render_missing_expander(
+            status,
+            detail_lines=[_missing_text(meta, _missing_reason(selected_metric, meta_map))],
+            show_summary=False,
         )
         return
     st.caption(_latest_info(df, source_labels))
     _render_status(df["value"], meta)
     render_line_chart(df, _title_with_proxy(selected_metric), source_labels)
+    _render_reading_summary(df)
     st.subheader("数据表")
     table_df = df.copy()
     table_df = table_df.rename(
